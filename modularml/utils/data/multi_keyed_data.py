@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable, Iterator
 from dataclasses import dataclass
@@ -405,6 +406,9 @@ class AxisSeries(Generic[T]):
                 return lambda xs: tf.concat(xs, axis=0)
             if issubclass(data_type, np.ndarray):
                 return lambda xs: np.concatenate(xs, axis=0)
+            jax = sys.modules.get("jax")
+            if (jax is not None) and issubclass(data_type, jax.Array):
+                return lambda xs: jax.numpy.concatenate(xs, axis=0)
 
             # Otherwise, class must have "concat" attribute
             return use_attribute(attr=reducer)

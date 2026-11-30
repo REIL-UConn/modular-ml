@@ -105,7 +105,7 @@ class EvalResults(PhaseResults):
         Description:
             Collects tensors from the specified domain across all evaluation
             batches and concatenates them along the batch dimension using
-            backend-aware concatenation (torch.cat, np.concatenate, or tf.concat).
+            backend-aware concatenation for NumPy, Torch, TensorFlow, and JAX.
 
             This is the primary method for retrieving complete evaluation outputs
             or targets in a single tensor.

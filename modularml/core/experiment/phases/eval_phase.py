@@ -14,6 +14,7 @@ from modularml.core.experiment.experiment_context import ExperimentContext
 from modularml.core.experiment.phases.phase import ExperimentPhase, InputBinding
 from modularml.core.topology.compute_node import ComputeNode
 from modularml.core.training.applied_loss import AppliedLoss
+from modularml.utils.data.data_format import DataFormat
 from modularml.utils.environment.environment import IN_NOTEBOOK
 from modularml.utils.nn.accelerator import Accelerator
 from modularml.utils.progress_bars.progress_task import ProgressTask
@@ -285,10 +286,6 @@ class EvalPhase(ExperimentPhase):
             for binding in self.input_sources:
                 node = model_graph.nodes.get(binding.node_id)
                 fmt = model_graph._data_format_for_node(node)
-                resolved = model_graph._resolve_node_accelerator(node, self.accelerator)
-                effective_acc = ComputeNode._normalize_accelerator(
-                    resolved,
-                ) or Accelerator("cpu")
                 ref = binding.upstream_ref
                 batch = bv.materialize_batch(
                     fmt=fmt,
@@ -296,10 +293,18 @@ class EvalPhase(ExperimentPhase):
                     targets=ref.targets,
                     tags=ref.tags,
                 )
-                batch = ComputeNode._move_torch_to_device_if_needed(
-                    batch,
-                    effective_acc,
-                )
+                if fmt == DataFormat.TORCH:
+                    resolved = model_graph._resolve_node_accelerator(
+                        node,
+                        self.accelerator,
+                    )
+                    effective_acc = ComputeNode._normalize_accelerator(
+                        resolved,
+                    ) or Accelerator("cpu")
+                    batch = ComputeNode._move_torch_to_device_if_needed(
+                        batch,
+                        effective_acc,
+                    )
                 batch_inputs[(binding.node_id, ref)] = batch
                 batch_views[(binding.node_id, ref)] = bv
             pre_batches.append(batch_inputs)
