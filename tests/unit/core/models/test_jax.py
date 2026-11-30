@@ -5,6 +5,7 @@ import pytest
 
 from modularml import (
     AppliedLoss,
+    EvalPhase,
     Experiment,
     FeatureSet,
     JaxModelWrapper,
@@ -159,6 +160,32 @@ def test_train_phase_without_torch(monkeypatch):
     exp.run_phase(phase)
 
     assert not np.array_equal(head.model.params["w"], initial_weights)
+
+
+def test_eval_phase_without_torch(monkeypatch):
+    monkeypatch.setattr(compute_node, "check_torch", lambda: None)
+    exp = Experiment(label="jax_eval_phase", registration_policy="overwrite")
+    _graph, _head, tail, loss = setup_graph(global_optimizer=True, two_nodes=True)
+    (fs,) = exp.ctx.available_featuresets.values()
+    fs.split_random(ratios={"train": 1 / 3, "test": 2 / 3}, seed=0)
+    phase = EvalPhase.from_split(
+        label="eval",
+        split="test",
+        losses=[loss],
+        batch_size=1,
+    )
+
+    results = exp.run_phase(phase)
+
+    assert results.n_batches == 2
+    for ctx in results.execution_contexts().values():
+        assert float(ctx.losses.auxiliary) > 0
+
+    outputs = results.stacked_tensors(tail, domain="outputs")
+    targets = results.stacked_tensors(tail, domain="targets", fmt=DataFormat.NUMPY)
+    assert isinstance(outputs, jax.Array)
+    assert outputs.shape == (2, 1)
+    np.testing.assert_allclose(outputs, targets / 8)
 
 
 def test_global_freeze_keeps_weights_and_allows_upstream_gradients():
