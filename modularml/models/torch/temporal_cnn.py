@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from modularml.core.models.torch_base_model import TorchBaseModel
+from modularml.core.models.torch_base_model import TorchBaseModel, TorchModuleBase
 from modularml.utils.data.shape_utils import ensure_tuple_shape
 from modularml.utils.data.types import TorchTensor
 from modularml.utils.environment.optional_imports import check_torch
@@ -13,7 +13,7 @@ from modularml.utils.nn.backend import Backend
 torch = check_torch()
 
 
-class ResidualBlock(torch.nn.Module):
+class ResidualBlock(TorchModuleBase):
     """
     One dilated residual block for use inside :class:`TemporalCNN`.
 
