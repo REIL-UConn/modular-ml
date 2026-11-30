@@ -5,16 +5,20 @@ import pytest
 
 from modularml import (
     AppliedLoss,
+    Experiment,
     FeatureSet,
     JaxModelWrapper,
     Loss,
     ModelGraph,
     ModelNode,
     Optimizer,
+    TrainPhase,
 )
 from modularml.core.data.batch import Batch
 from modularml.core.data.execution_context import ExecutionContext
 from modularml.core.data.sample_data import RoleData, SampleData
+from modularml.core.topology import compute_node
+from modularml.samplers import SimpleSampler
 from modularml.utils.data.conversion import (
     align_ranks,
     convert_to_format,
@@ -136,6 +140,25 @@ def test_training_reduces_loss(global_optimizer, two_nodes):
         values.append(float(ctx.losses.trainable))
         assert not isinstance(ctx.outputs[tail.node_id].features, jax.core.Tracer)
     assert values[-1] < values[0]
+
+
+def test_train_phase_without_torch(monkeypatch):
+    monkeypatch.setattr(compute_node, "check_torch", lambda: None)
+    exp = Experiment(label="jax_train_phase", registration_policy="overwrite")
+    _graph, head, _tail, loss = setup_graph(global_optimizer=True, two_nodes=True)
+    (fs,) = exp.ctx.available_featuresets.values()
+    fs.split_random(ratios={"train": 2 / 3, "val": 1 / 3}, seed=0)
+    phase = TrainPhase.from_split(
+        label="train",
+        split="train",
+        sampler=SimpleSampler(batch_size=2),
+        losses=[loss],
+    )
+
+    initial_weights = np.asarray(head.model.params["w"]).copy()
+    exp.run_phase(phase)
+
+    assert not np.array_equal(head.model.params["w"], initial_weights)
 
 
 def test_global_freeze_keeps_weights_and_allows_upstream_gradients():

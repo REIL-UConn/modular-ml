@@ -24,6 +24,7 @@ from modularml.core.experiment.experiment_context import ExperimentContext
 from modularml.core.experiment.phases.phase import ExperimentPhase, InputBinding
 from modularml.core.topology.compute_node import ComputeNode
 from modularml.core.training.applied_loss import AppliedLoss
+from modularml.utils.data.data_format import DataFormat
 from modularml.utils.data.formatting import ensure_list
 from modularml.utils.environment.environment import IN_NOTEBOOK
 from modularml.utils.logging.logger import get_logger
@@ -783,8 +784,13 @@ class TrainPhase(ExperimentPhase):
             for binding in se.bindings:
                 node = model_graph.nodes.get(binding.node_id)
                 fmt = model_graph._data_format_for_node(node)
-                resolved = model_graph._resolve_node_accelerator(node, self.accelerator)
-                effective_acc = ComputeNode._normalize_accelerator(resolved) or cpu_acc
+                torch_acc = None
+                if fmt == DataFormat.TORCH:
+                    resolved = model_graph._resolve_node_accelerator(
+                        node,
+                        self.accelerator,
+                    )
+                    torch_acc = ComputeNode._normalize_accelerator(resolved) or cpu_acc
                 ref = binding.upstream_ref
                 stream = se.sampled.get_stream(name=binding.stream)
 
@@ -795,10 +801,11 @@ class TrainPhase(ExperimentPhase):
                         targets=ref.targets,
                         tags=ref.tags,
                     )
-                    batch = ComputeNode._move_torch_to_device_if_needed(
-                        batch,
-                        effective_acc,
-                    )
+                    if torch_acc is not None:
+                        batch = ComputeNode._move_torch_to_device_if_needed(
+                            batch,
+                            torch_acc,
+                        )
                     pre_batches[(binding.node_id, ref, batch_idx)] = batch
                     raw_bvs[(binding.node_id, ref, batch_idx)] = bv
 
@@ -813,10 +820,11 @@ class TrainPhase(ExperimentPhase):
                     targets=ref.targets,
                     tags=ref.tags,
                 )
-                masked_batch = ComputeNode._move_torch_to_device_if_needed(
-                    masked_batch,
-                    effective_acc,
-                )
+                if torch_acc is not None:
+                    masked_batch = ComputeNode._move_torch_to_device_if_needed(
+                        masked_batch,
+                        torch_acc,
+                    )
                 pre_batches[(binding.node_id, ref, -1)] = masked_batch
 
         spinner.finish()
