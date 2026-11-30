@@ -1,8 +1,18 @@
 # Architecture Overview
 
+## Follow the battery health example
+
+In the {doc}`Quickstart Example <../quickstart>`, a
+`FeatureSet` stores charge and discharge voltage traces as features and
+state of health as the target, then provides named training and test splits.
+A `ModelGraph` connects the voltage features to a PyTorch model whose
+output is the predicted state of health. An `Experiment` runs a
+`TrainPhase` on the training split and then an `EvalPhase` on the held-out
+test split, where the example calculates mean absolute error.
+
 ModularML is a framework for building modular, composable machine learning pipelines. Rather than treating a model as a monolithic block that consumes raw data and produces predictions, ModularML decomposes the workflow into distinct, interchangeable layers: **data management**, **graph topology**, **training orchestration**, and **serialization**. Each layer has a clear responsibility and communicates with the others through well-defined interfaces.
 
-This document provides a bird's-eye view of those layers and the reasoning behind their design. For deeper discussion of individual topics, see [Model Graph Design](model_graph_design.md), [Training Phases](training_phases.md), and [Experiment Desgin](experiment_design.md).
+This document provides a bird's-eye view of those layers and the reasoning behind their design. For deeper discussion of individual topics, see [Model Graph Design](model_graph_design.md), [Training Phases](training_phases.md), and [Experiment Design](experiment_design.md).
 
 ## Why layers?
 
