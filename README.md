@@ -38,7 +38,7 @@ It enables rapid experimentation with complex model architectures, supports doma
 - **Samplers** consume FeatureSets or views and emit `BatchView`s in the shape required by the model. They support stratification, grouping, triplets/pairs, and custom roles so you can express experiment-specific batching without re-implementing the training loop.
 
 ### Models & Wrappers
-- Use your own **PyTorch or TensorFlow models**, select from pre-exiting templates, or wrap third-party estimators. ModularML provides backend wrappers (Torch, TensorFlow, scikit-learn) so any supported model exposes a consistent forward API and reports its backend.
+- Use your own **PyTorch or TensorFlow models**, select from pre-existing templates, or wrap third-party estimators. ModularML provides backend wrappers (Torch, TensorFlow, scikit-learn) so any supported model exposes a consistent forward API and reports its backend.
 
 ### ModelGraph and Node-based Connectivity
 - **`ModelNode`** attaches a wrapped model to an upstream FeatureSet or node, handles building, freezing, and optimizer wiring.
@@ -58,10 +58,10 @@ It enables rapid experimentation with complex model architectures, supports doma
 
 ### Serialization
 - A core focus of ModularML is reproducibility. To that end, all major classes (FeatureSets, ModelGraph, phases, experiments, losses, samplers, optimizers, callbacks) implement configuration/state serialization
-- All model definitions, training/sampling logic, evaluation, etc is structured under a single Experiment object, allowing for exporting and sharing via a single `.mml` file.
+- All model definitions, training/sampling logic, evaluation, etc. are structured under a single Experiment object, allowing for exporting and sharing via a single `.mml` file.
 
 ### Callbacks & Checkpointing
-- Built-in **callbacks** (EarlyStopping, Evaluation + metrics, custom progress hooks) plug directly into Train/Fit/Eval phases, allowing for fully flexibile workflows while retaining a structured experiment API.
+- Built-in **callbacks** (EarlyStopping, Evaluation + metrics, custom progress hooks) plug directly into Train/Fit/Eval phases, allowing for fully flexible workflows while retaining a structured experiment API.
 - **Checkpointing** can be attached at any major experiment or training execution step to persist model weights, optimizer states, FeatureSet transforms, and sampler cursors, making restarts seamless.
 
 
@@ -84,8 +84,7 @@ pip install git+https://github.com/REIL-UConn/modular-ml.git
 
 ## Explore More
 - **[Explanation](https://modular-ml.readthedocs.io/en/latest/explanation/index.html)** – Conceptual material that explains why ModularML is structured the way it is.
-- **[How-To](https://modular-ml.readthedocs.io/en/latest/how_to/index.html)** – Deep dive on core components of the ModularML framework.
-- **[Tutorials](https://modular-ml.readthedocs.io/en/latest/tutorials/index.html)** – Explore complete walkthroughs of solving common machine learning tasks with ModularML.
+- **[How-To](https://modular-ml.readthedocs.io/en/latest/how_to/index.html)** – Deep dive into core components of the ModularML framework and explore complete walkthroughs of solving common machine learning tasks with ModularML.
 - **[API Reference](https://modular-ml.readthedocs.io/en/latest/reference/index.html)** – API reference, component explanations, configuration guides, and tutorials.
 - **[Discussions](https://github.com/REIL-UConn/modular-ml/discussions)** – Join the community, ask questions, suggest features, or share use cases.
 
