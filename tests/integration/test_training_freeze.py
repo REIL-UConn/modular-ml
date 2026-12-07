@@ -24,7 +24,8 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize("global_optimizer", [False, True])
-def test_evaluation_and_training_preserve_frozen_encoder(global_optimizer):
+@pytest.mark.parametrize("freeze_encoder", [False, True])
+def test_training_with_loss_on_head_only(global_optimizer, freeze_encoder):
     exp = Experiment(label="freeze_exp", registration_policy="overwrite")
     fs = FeatureSet.from_dict(
         label="data",
@@ -64,7 +65,7 @@ def test_evaluation_and_training_preserve_frozen_encoder(global_optimizer):
     graph.freeze([encoder, head])
     graph.build()
     graph.build(force=True)
-    graph.unfreeze([head])
+    graph.unfreeze([head] if freeze_encoder else [encoder, head])
     loss = AppliedLoss(
         Loss("mse", backend=Backend.TORCH),
         on=head,
@@ -86,8 +87,8 @@ def test_evaluation_and_training_preserve_frozen_encoder(global_optimizer):
 
     with head.model.model.register_forward_hook(check_eval_mode):
         exp.run_phase(evaluation)
-    assert encoder.is_frozen
-    assert all(not param.requires_grad for param in encoder_params)
+    assert encoder.is_frozen == freeze_encoder
+    assert all(param.requires_grad != freeze_encoder for param in encoder_params)
     assert not head.is_frozen
     assert head.model.model.training
 
@@ -101,11 +102,12 @@ def test_evaluation_and_training_preserve_frozen_encoder(global_optimizer):
     )
     exp.run_phase(phase)
 
-    assert encoder.is_frozen
-    assert all(
-        torch.equal(param, before)
+    assert encoder.is_frozen == freeze_encoder
+    encoder_updated = any(
+        not torch.equal(param, before)
         for param, before in zip(encoder_params, encoder_before, strict=True)
     )
+    assert encoder_updated == (global_optimizer and not freeze_encoder)
     assert any(
         not torch.equal(param, before)
         for param, before in zip(head_params, head_before, strict=True)

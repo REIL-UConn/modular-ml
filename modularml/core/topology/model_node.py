@@ -1025,8 +1025,9 @@ class ModelNode(ComputeNode):
         """
         Performs a training step (forward, loss, backward, optimizer step) for this stage.
 
-        Only callable if this stage has an optimizer and is not frozen. Otherwise, training
-        must be delegated to `ModelGraph`.
+        The stage must be unfrozen. Gradient-based stages without a local loss
+        run a forward pass in evaluation mode. Parameter updates from a downstream
+        loss require graph-wise training through `ModelGraph`.
 
         Args:
             ctx (ExecutionContext):
@@ -1051,6 +1052,14 @@ class ModelNode(ComputeNode):
         valid_losses = losses
         if losses is not None:
             valid_losses = [loss for loss in losses if loss.node_id == self.node_id]
+
+        if not valid_losses:
+            if self.backend == Backend.TORCH:
+                return self._eval_step_torch(ctx=ctx, accelerator=accelerator)
+            if self.backend == Backend.TENSORFLOW:
+                return self._eval_step_tensorflow(ctx=ctx, accelerator=accelerator)
+            if self.backend == Backend.JAX:
+                return self._eval_step_scikit(ctx=ctx, accelerator=accelerator)
 
         # Ensure optimizer is set and matches model backend
         self._check_valid_optimizer(required=True)

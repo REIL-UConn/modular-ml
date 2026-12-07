@@ -157,7 +157,9 @@ def _process_anchor_chunk(
 
             if spec["pairwise"]:
                 matches, non_matches = _find_pairwise_matches(
-                    anchor_val, cond, spec["col"],
+                    anchor_val,
+                    cond,
+                    spec["col"],
                 )
             elif not spec["categorical"]:
                 matches, non_matches = _find_numeric(anchor_val, cond, spec)
