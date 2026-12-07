@@ -50,6 +50,18 @@ def _build_minimal_specs(specs: list[dict]) -> list[dict]:
     return [{k: v for k, v in s.items() if k != "ref"} for s in specs]
 
 
+def _find_pairwise_matches(
+    anchor_val: Any,
+    cond: SimilarityCondition,
+    col: np.ndarray,
+) -> tuple[set[int], set[int]]:
+    """Evaluate a condition directly for vectors and custom metrics."""
+    matches = {
+        i for i, candidate in enumerate(col) if cond.matches(anchor_val, candidate)
+    }
+    return matches, set(range(len(col))) - matches
+
+
 def _process_anchor_chunk(
     rel_idx_chunk: list[int],
     n_view: int,
@@ -143,7 +155,11 @@ def _process_anchor_chunk(
             cond = spec["cond"]
             anchor_val = spec["col"][rel_idx]
 
-            if not spec["categorical"]:
+            if spec["pairwise"]:
+                matches, non_matches = _find_pairwise_matches(
+                    anchor_val, cond, spec["col"],
+                )
+            elif not spec["categorical"]:
                 matches, non_matches = _find_numeric(anchor_val, cond, spec)
             else:
                 matches, non_matches = _find_categorical(anchor_val, cond, spec)
@@ -659,8 +675,7 @@ class NSampler(BaseSampler):
 
         Raises:
             ValueError:
-                If a reference cannot be resolved or the column is
-                not one-dimensional.
+                If a reference cannot be resolved.
 
         """
         # Resolve columns for each condition
@@ -676,46 +691,42 @@ class NSampler(BaseSampler):
                 experiment=ExperimentContext.get_active(),
             )
             # Gather actual data in the column defined by `ref`
-            col: np.ndarray = view.get_data(
+            data = view.get_data(
                 columns=f"{ref.domain}.{ref.key}.{ref.rep}",
-                fmt=DataFormat.NUMPY,
+                fmt=DataFormat.DICT_NUMPY,
             )
+            col: np.ndarray = next(iter(data.values()))
+            if col.ndim > 1 and all(size == 1 for size in col.shape[1:]):
+                col = col.reshape(len(col))
 
-            # Currenlty only support conditions over 1-dimensional data
-            col = np.squeeze(col)  # remove singleton dimensions
-            if col.ndim != 1:
-                msg = (
-                    "SimilarityConditions can only be applied to one-dimensional data. "
-                    f"Column '{key_str}' has ndim={col.ndim}."
-                )
-                raise ValueError(msg)
+            spec = {
+                "key": key_str,
+                "ref": ref,
+                "cond": cond,
+                "col": col,
+                "pairwise": cond.metric is not None or col.ndim > 1,
+            }
 
             # We utilize different selection algorithms for numeric and categorical data
             # If numeric, we use a sorted array + binary search
+            if spec["pairwise"]:
+                specs.append(spec)
+                continue
             if np.issubdtype(col.dtype, np.number):
-                sorted_col = self._precompute_numeric_sorted(col)
-                spec = {
-                    "key": key_str,
-                    "ref": ref,
-                    "cond": cond,
-                    "col": col,
-                    "sorted": sorted_col,
-                    "categorical": False,
-                }
+                spec["sorted"] = self._precompute_numeric_sorted(col)
+                spec["categorical"] = False
             # For categorical, we use binning of unique values
             else:
                 # Build reverse lookup: value -> set of relative indices with same value
                 cat_map = {}
-                for i, v in enumerate(col):
-                    cat_map.setdefault(v, []).append(i)
-                spec = {
-                    "key": key_str,
-                    "ref": ref,
-                    "cond": cond,
-                    "col": col,
-                    "cat_map": cat_map,
-                    "categorical": True,
-                }
+                try:
+                    for i, v in enumerate(col):
+                        cat_map.setdefault(v, []).append(i)
+                except TypeError:
+                    spec["pairwise"] = True
+                else:
+                    spec["cat_map"] = cat_map
+                    spec["categorical"] = True
 
             specs.append(spec)
 
@@ -866,7 +877,13 @@ class NSampler(BaseSampler):
                 anchor_val = spec["col"][rel_idx]
 
                 # Find matches & non-matches bases on data type
-                if not spec["categorical"]:
+                if spec["pairwise"]:
+                    matches, non_matches = _find_pairwise_matches(
+                        anchor_val,
+                        cond,
+                        spec["col"],
+                    )
+                elif not spec["categorical"]:
                     matches, non_matches = self._find_numeric_matches(
                         anchor_val=anchor_val,
                         cond=cond,
