@@ -183,6 +183,8 @@ This flexibility reflects the reality that in multi-input architectures, feature
 
 ## Freezing and selective training
 
+`TrainPhase.active_nodes` selects which nodes execute. The graph includes their upstream dependencies automatically and executes all nodes by default. Within that subgraph, only unfrozen trainable nodes can update. Use `graph.freeze([encoder])` to keep an encoder frozen while its output feeds a trainable head. Evaluation phases and evaluation callbacks preserve the existing freeze settings.
+
 Any ModelNode can be frozen (`node.freeze()`) or unfrozen (`node.unfreeze()`), which controls whether its parameters participate in gradient computation and optimizer steps. Frozen nodes still execute their forward pass—they produce outputs that downstream nodes can consume—but they do not update their weights.
 
 This mechanism supports common workflows:

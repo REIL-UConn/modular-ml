@@ -368,6 +368,9 @@ class ModelNode(ComputeNode):
                 force=force,
             )
 
+        if self.is_frozen:
+            self.freeze()
+
         # Build optimizer if defined
         if self._optimizer is not None:
             self._build_optimizer(force=force)
@@ -717,6 +720,9 @@ class ModelNode(ComputeNode):
         """Freezes this node (prevents training updates)."""
         self._freeze = True
 
+        if not self.is_built:
+            return
+
         # Ensure trainable state
         if self.backend == Backend.TORCH:
             for p in self.model.parameters():
@@ -728,6 +734,9 @@ class ModelNode(ComputeNode):
     def unfreeze(self):
         """Unfreezes this node (allows training updates)."""
         self._freeze = False
+
+        if not self.is_built:
+            return
 
         # Ensure trainable state
         if self.backend == Backend.TORCH:
