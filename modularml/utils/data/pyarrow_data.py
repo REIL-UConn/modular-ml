@@ -38,6 +38,7 @@ def resolve_column_selectors(
     tags: str | list[str] | None = None,
     rep: str | None = None,
     include_all_if_empty: bool = False,
+    prefer_transformed: bool = False,
 ) -> dict[str, set[str]]:
     """
     Resolve column selectors into fully-qualified column names.
@@ -68,6 +69,10 @@ def resolve_column_selectors(
             If True, domains with no explicitly selected columns will include
             all available columns from that domain. Defaults to False.
 
+        prefer_transformed (bool):
+            For unpinned selectors and implicit domains, prefer transformed over
+            raw for each key. Defaults to False.
+
     Returns:
         dict[str, set[str]]:
             Mapping of domain to fully-qualified column names
@@ -78,6 +83,20 @@ def resolve_column_selectors(
         ValueError: If a selector has an invalid format or mismatched domain.
 
     """
+    default_columns = all_columns
+    if prefer_transformed:
+        transformed = {
+            col.removesuffix(f".{REP_TRANSFORMED}")
+            for col in all_columns
+            if col.endswith(f".{REP_TRANSFORMED}")
+        }
+        default_columns = [
+            col
+            for col in all_columns
+            if not col.endswith(f".{REP_RAW}")
+            or col.removesuffix(f".{REP_RAW}") not in transformed
+        ]
+
     # Build final column selection (organized by domain)
     selected: dict[str, set[str]] = {
         DOMAIN_FEATURES: set(),
@@ -113,7 +132,8 @@ def resolve_column_selectors(
             if r is None and rep is not None:
                 r = rep
             pattern = f"{d}.{k}.{r or '*'}"
-            matched = fnmatch.filter(all_columns, pattern)
+            candidates = default_columns if r is None else all_columns
+            matched = fnmatch.filter(candidates, pattern)
             if not matched:
                 msg = f"No entries in `all_columns` match selector '{sel}' (expanded to '{pattern}')."
                 raise KeyError(msg)
@@ -126,7 +146,7 @@ def resolve_column_selectors(
     if include_all_if_empty:
         for d, cols in selected.items():
             if not cols:
-                selected[d].update(c for c in all_columns if c.startswith(f"{d}."))  # noqa: PLR1733
+                cols.update(c for c in default_columns if c.startswith(f"{d}."))
 
             # Raise warning if multiple representations of the same columns are being used
             key_to_reps: dict[str, set[str]] = defaultdict(set)
