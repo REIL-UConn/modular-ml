@@ -27,10 +27,12 @@ class SimilarityCondition(Configurable):
             Numeric threshold for values to be considered "similar". \
             Example: `tolerance=0.05` means `|a - b| <= 0.05` is a valid match.
 
-        metric (Callable[[float, float], float] | None, default=None):
+        metric (Callable[[Any, Any], float] | None, default=None):
             Optional custom distance function. If not provided:
-            - Numeric types use absolute difference.
-            - Other types use equality.
+            - Numeric scalars use absolute difference.
+            - Numeric vectors of the same shape use Euclidean distance.
+            - Strings and other categorical values use exact equality.
+            The default tolerance of zero selects exact matches.
 
         weight_mode ({"binary","linear","exp"}, default="binary"):
             Strategy for assigning weights to valid or fallback pairs:
@@ -61,7 +63,7 @@ class SimilarityCondition(Configurable):
     mode: Literal["similar", "dissimilar"] = "similar"
 
     tolerance: float = 0.0
-    metric: Callable[[float, float], float] | None = None
+    metric: Callable[[Any, Any], float] | None = None
 
     weight_mode: Literal["binary", "linear", "exp"] = "binary"
     max_weight: float = 1.0
@@ -83,7 +85,44 @@ class SimilarityCondition(Configurable):
             )
             raise ValueError(msg)
 
-    def score(self, a, b) -> float:
+    def _distance(self, a: Any, b: Any) -> float | None:
+        """Return a distance, or None for unequal values without a distance."""
+        if self.metric is not None:
+            return abs(self.metric(a, b))
+        if isinstance(a, (list, tuple, np.ndarray)) or isinstance(
+            b,
+            (list, tuple, np.ndarray),
+        ):
+            left, right = np.asarray(a), np.asarray(b)
+            if left.shape != right.shape:
+                return None
+            if np.array_equal(left, right):
+                return 0.0
+            if self.tolerance == 0:
+                return None
+            if np.issubdtype(left.dtype, np.number) and np.issubdtype(
+                right.dtype,
+                np.number,
+            ):
+                dtype = np.result_type(left.dtype, right.dtype, np.float64)
+                return float(np.linalg.norm((left.astype(dtype) - right).ravel()))
+            return None
+        if isinstance(a, (int, float, np.number)) and isinstance(
+            b,
+            (int, float, np.number),
+        ):
+            return abs(a - b)
+        return 0.0 if a == b else None
+
+    def _matches_distance(self, diff: float | None) -> bool:
+        is_similar = diff is not None and diff <= self.tolerance
+        return bool(is_similar) if self.mode == "similar" else not is_similar
+
+    def matches(self, a: Any, b: Any) -> bool:
+        """Return whether the values satisfy this condition, ignoring fallback."""
+        return self._matches_distance(self._distance(a, b))
+
+    def score(self, a: Any, b: Any) -> float:
         """
         Compute the similarity/dissimilarity score between two values.
 
@@ -102,28 +141,22 @@ class SimilarityCondition(Configurable):
                 Score = 0.0 if `allow_fallback=False`.
 
         """
-        # Step 1: compute difference
-        if self.metric:
-            diff = abs(self.metric(a, b))
-        elif isinstance(a, (int, float, np.number)) and isinstance(
-            b,
-            (int, float, np.number),
-        ):
-            diff = abs(a - b)
-        else:
-            diff = 0 if a == b else float("inf")
-
-        # Step 2: check match condition
-        is_match = diff <= self.tolerance
-        if self.mode == "dissimilar":
-            is_match = not is_match
+        diff = self._distance(a, b)
+        is_match = self._matches_distance(diff)
         if not self.allow_fallback:
             return int(is_match)
 
         # Step 3: assign weight
         # - All valid matches get a weight >= 1
         # - All invalid matches get a weight < 1
-        if self.weight_mode == "binary":
+        if self.weight_mode == "binary" or diff is None or (
+            self.metric is None
+            and (
+                isinstance(a, (str, bytes))
+                or isinstance(b, (str, bytes))
+                or (self.tolerance == 0 and isinstance(a, (list, tuple, np.ndarray)))
+            )
+        ):
             return self.max_weight if is_match else self.min_weight
 
         if self.weight_mode == "linear":
