@@ -149,12 +149,18 @@ class SimilarityCondition(Configurable):
         # Step 3: assign weight
         # - All valid matches get a weight >= 1
         # - All invalid matches get a weight < 1
-        if self.weight_mode == "binary" or diff is None or (
-            self.metric is None
-            and (
-                isinstance(a, (str, bytes))
-                or isinstance(b, (str, bytes))
-                or (self.tolerance == 0 and isinstance(a, (list, tuple, np.ndarray)))
+        if (
+            self.weight_mode == "binary"
+            or diff is None
+            or (
+                self.metric is None
+                and (
+                    isinstance(a, (str, bytes))
+                    or isinstance(b, (str, bytes))
+                    or (
+                        self.tolerance == 0 and isinstance(a, (list, tuple, np.ndarray))
+                    )
+                )
             )
         ):
             return self.max_weight if is_match else self.min_weight
