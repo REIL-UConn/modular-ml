@@ -136,7 +136,7 @@ The graph supports two distinct training strategies, chosen based on whether a g
 
 ### Stage-wise training (no global optimizer)
 
-When each ModelNode has its own optimizer (or no optimizer), training proceeds node by node in topological order. Each trainable, unfrozen node performs its own forward pass, loss computation, backward pass, and optimizer step independently. Frozen nodes and non-trainable nodes perform forward-only passes to propagate their outputs downstream.
+With no graph optimizer, training proceeds node by node in topological order. An unfrozen gradient-based node with a local loss uses its own optimizer. A gradient-based node without a local loss runs in evaluation mode and passes its outputs downstream. To update upstream parameters from a downstream loss, configure a graph optimizer.
 
 This is the appropriate strategy when:
 - Different stages require different optimizers or learning rates.
