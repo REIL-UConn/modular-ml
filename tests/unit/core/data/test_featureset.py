@@ -110,6 +110,30 @@ def test_featureset_label(simple_featureset):
     assert simple_featureset.label == "TestFS"
 
 
+@pytest.mark.unit
+def test_reference_prefers_transformed_per_key(simple_featureset):
+    fs = simple_featureset
+    fs.collection.add_rep(
+        domain="features",
+        key="X1",
+        rep="transformed",
+        data=np.zeros((fs.n_samples, 5)),
+    )
+
+    ref = fs.reference(features=["X1"])
+    assert ref.features == ("features.X1.transformed",)
+    assert ref.targets == ("targets.Y1.raw",)
+    assert ref.tags == ("tags.group.raw",)
+
+    expected = {"features.X1.transformed", "features.X2.raw"}
+    assert set(fs.reference(features="X*").features) == expected
+    assert set(fs.reference().features) == expected
+
+    assert fs.reference(features="X1", rep="raw").features == ("features.X1.raw",)
+    assert fs.reference(features="X1.raw").features == ("features.X1.raw",)
+    assert fs.reference(columns=["features.X1.raw"]).features == ("features.X1.raw",)
+
+
 # ---------------------------------------------------------------------
 # Key accessor tests (via SampleCollectionMixin)
 # ---------------------------------------------------------------------

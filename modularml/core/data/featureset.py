@@ -1454,8 +1454,7 @@ class FeatureSet(ExperimentNode, SplitMixin, SampleCollectionMixin):
         Create a FeatureSetReference object pointing to columns in this FeatureSet.
 
         Description:
-            Uses the same column-selection semantics as `FeatureSet.select`, but
-            returns symbolic DataReference objects instead of a view or materialized data.
+            Returns symbolic references to the selected columns.
 
             References preserve:
                 - Domain (features / targets / tags)
@@ -1467,9 +1466,9 @@ class FeatureSet(ExperimentNode, SplitMixin, SampleCollectionMixin):
             and other graph components.
 
         Notes:
-            All columns of a domain are included unless specified. I.e., if `tags=None`
-            and no tags are specified in `columns`, then all tag columns are included in
-            the returned FeatureSetReference.
+            Unpinned selectors prefer the transformed representation of each key
+            and fall back to raw. Domains without selectors include all keys using
+            the same preference.
 
         Args:
             columns (list[str] | None):
@@ -1510,6 +1509,7 @@ class FeatureSet(ExperimentNode, SplitMixin, SampleCollectionMixin):
             tags=tags,
             rep=rep,
             include_all_if_empty=True,
+            prefer_transformed=True,
         )
 
         return FeatureSetReference(
