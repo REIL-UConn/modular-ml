@@ -662,9 +662,6 @@ class Experiment:
             TrainResults: Tracked results from training.
 
         """
-        # Ensure active nodes are not frozen
-        self.model_graph.unfreeze(phase.active_nodes)
-
         # Run training and track results
         res = TrainResults(
             label=phase.label,
@@ -746,8 +743,7 @@ class Experiment:
         Description:
             The provided EvalPhase will be executed regardless of whether it
             is registered to this Experiment (`execution_plan`).
-            **This will mutate the experiment state, but history will not be
-            recorded.**
+            Evaluation preserves the graph's freeze settings.
 
         Args:
             phase (EvalPhase):
@@ -763,9 +759,6 @@ class Experiment:
             EvalResults: Tracked results from evaluation.
 
         """
-        # Ensure all nodes are frozen
-        self.model_graph.freeze()
-
         # Run evaluation and track results
         res = EvalResults(
             label=phase.label,

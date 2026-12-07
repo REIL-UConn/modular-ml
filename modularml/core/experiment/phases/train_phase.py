@@ -265,9 +265,10 @@ class TrainPhase(ExperimentPhase):
                 Number of epochs to perform.
 
             active_nodes (list[str | GraphNode] | None, optional):
-                A list of GraphNodes to train in this training phase. Nodes can
-                be listed via their ID, label, or with the actual node instance. If
-                None, all nodes comprising the ModelGraph are used. Defaults to None.
+                Nodes to execute, by ID, label, or instance. Their upstream
+                dependencies are included automatically. Defaults to all graph nodes.
+                Only unfrozen trainable nodes can update. Use the graph's
+                `freeze()` and `unfreeze()` methods to control that state.
 
             batch_schedule (str | BatchSchedulingPolicy, optional):
                 Defines how batches from multiple samplers are scheduled during
@@ -385,9 +386,10 @@ class TrainPhase(ExperimentPhase):
                 Number of epochs to perform.
 
             active_nodes (list[str | GraphNode] | None, optional):
-                A list of GraphNodes to train in this training phase. Nodes can
-                be listed via their ID, label, or with the actual node instance. If
-                None, all nodes comprising the ModelGraph are used. Defaults to None.
+                Nodes to execute, by ID, label, or instance. Their upstream
+                dependencies are included automatically. Defaults to all graph nodes.
+                Only unfrozen trainable nodes can update. Use the graph's
+                `freeze()` and `unfreeze()` methods to control that state.
 
             batch_schedule (str | BatchSchedulingPolicy, optional):
                 Defines how batches from multiple samplers are scheduled during

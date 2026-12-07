@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from collections.abc import Iterable
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -1504,7 +1505,15 @@ class ModelGraph(Configurable, Stateful, Summarizable):
 
         # Build/rebuild optimizer
         if self._optimizer is not None:
-            self._build_optimizer(force=force)
+            # PyTorch requires parameters even when every node is frozen.
+            # Bind the rebuilt parameters now; train_step selects the unfrozen subset.
+            all_torch_nodes_frozen = self.backend == Backend.TORCH and all(
+                node.is_frozen for node in self._nodes_req_opt.values()
+            )
+            self._build_optimizer(
+                include_only_unfrozen=not all_torch_nodes_frozen,
+                force=force,
+            )
 
         # Update flag
         self._built = True
@@ -1933,7 +1942,7 @@ class ModelGraph(Configurable, Stateful, Summarizable):
                 valid = True
                 break
         if not valid:
-            msg = "Training must have at least unfrozen node."
+            msg = "Training requires at least one unfrozen trainable node."
             raise ValueError(msg)
 
         # ------------------------------------------------
@@ -2046,6 +2055,27 @@ class ModelGraph(Configurable, Stateful, Summarizable):
     # ================================================
     # Evaluable Protocol
     # ================================================
+    @contextmanager
+    def _evaluation_mode(self):
+        """Temporarily switch PyTorch modules to eval mode and disable gradients."""
+        modules = [
+            module
+            for node in self._nodes.values()
+            if isinstance(node, ModelNode)
+            and (module := node._get_torch_module()) is not None
+        ]
+        training_modes = {
+            child: child.training for module in modules for child in module.modules()
+        }
+        try:
+            for module in modules:
+                module.eval()
+            with torch.no_grad() if torch is not None else nullcontext():
+                yield
+        finally:
+            for module, training in training_modes.items():
+                module.training = training
+
     def eval_step(
         self,
         ctx: ExecutionContext,
@@ -2081,33 +2111,21 @@ class ModelGraph(Configurable, Stateful, Summarizable):
         if not self.is_built:
             self.build()
 
-        # Ensure all nodes frozen
-        self.freeze(nodes=None)
-
-        # Forward Pass + No Gradients
-        backend = self.backend
-        if backend == Backend.TORCH:
-            with torch.no_grad():
-                outputs = self.forward(
-                    inputs=ctx.inputs,
-                    active_nodes=active_nodes,
-                    accelerator=accelerator,
-                )
-        else:
+        with self._evaluation_mode():
             outputs = self.forward(
                 inputs=ctx.inputs,
                 active_nodes=active_nodes,
                 accelerator=accelerator,
             )
 
-        # Record outputs
-        for n_id, batch in outputs.items():
-            ctx.set_output(node_id=n_id, batch=batch)
+            for n_id, batch in outputs.items():
+                ctx.set_output(node_id=n_id, batch=batch)
+
+            evaluated_losses = [(loss, loss.compute(ctx=ctx)) for loss in losses]
 
         # Compute losses
         loss_records: list[LossRecord] = []
-        for loss in losses:
-            weighted_raw_loss = loss.compute(ctx=ctx)
+        for loss, weighted_raw_loss in evaluated_losses:
             try:
                 _gn = self.exp_ctx.get_node(
                     node_id=loss.node_id,
