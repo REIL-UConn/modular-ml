@@ -2342,11 +2342,12 @@ class ModelGraph(Configurable, Stateful, Summarizable):
         self._opt_built_from_node_ids = None if opt_nodes is None else set(opt_nodes)
 
         if state.get("is_built", False):
-            self._build_optimizer(
-                self._opt_built_from_node_ids,
-                include_only_unfrozen=False,
-                force=True,
-            )
+            if self._optimizer is not None:
+                self._build_optimizer(
+                    self._opt_built_from_node_ids,
+                    include_only_unfrozen=False,
+                    force=True,
+                )
             self._built = True
 
     # ================================================
