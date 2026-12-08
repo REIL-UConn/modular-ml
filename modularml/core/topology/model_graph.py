@@ -1802,29 +1802,30 @@ class ModelGraph(Configurable, Stateful, Summarizable):
             for n_id, batch in outputs.items():
                 ctx.set_output(node_id=n_id, batch=batch)
 
-        # Compute losses
-        loss_records: list[LossRecord] = []
-        for loss in losses:
-            weighted_raw_loss = loss.compute(ctx=ctx)
-            try:
-                _gn = self.exp_ctx.get_node(
+            loss_records: list[LossRecord] = []
+            for loss in losses:
+                weighted_raw_loss = loss.compute(ctx=ctx)
+                try:
+                    _gn = self.exp_ctx.get_node(
+                        node_id=loss.node_id,
+                        enforce_type="GraphNode",
+                    )
+                    _node_label = _gn.label
+                except NodeNotFoundError:
+                    _node_label = None
+                lr = LossRecord(
+                    label=loss.label,
                     node_id=loss.node_id,
-                    enforce_type="GraphNode",
+                    node_label=_node_label,
+                    trainable=weighted_raw_loss,
                 )
-                _node_label = _gn.label
-            except NodeNotFoundError:
-                _node_label = None
-            lr = LossRecord(
-                label=loss.label,
-                node_id=loss.node_id,
-                node_label=_node_label,
-                trainable=weighted_raw_loss,
-            )
-            loss_records.append(lr)
+                loss_records.append(lr)
+
+            lc = LossCollection(records=loss_records)
+            total_loss = lc.trainable
 
         # Optimizer stepping using all trainable losses
-        lc = LossCollection(records=loss_records)
-        grads = tape.gradient(lc.trainable, opt_info["variables"])
+        grads = tape.gradient(total_loss, opt_info["variables"])
         self._optimizer.step(grads=grads, variables=opt_info["variables"])
 
         # Record loss collection

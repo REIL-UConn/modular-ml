@@ -132,6 +132,11 @@ class TensorflowModelWrapper(BaseModel):
         """Returns the output shape (if known)."""
         return self._output_shape
 
+    @property
+    def trainable_variables(self):
+        """Return the wrapped Keras model's trainable variables."""
+        return [] if self.model is None else self.model.trainable_variables
+
     # ================================================
     # Build
     # ================================================
