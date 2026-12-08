@@ -17,6 +17,7 @@ build/*
 dist/*
 downloaded_data/*
 docs/tutorials/data/*
+battery_soh_data/
 docs/source/examples/notebooks/downloaded_data/*
 tests/integration/training_comparisons/results/*
 tests/shared/data/battery_soh_featurset/*

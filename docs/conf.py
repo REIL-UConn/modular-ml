@@ -40,9 +40,6 @@ exclude_patterns = [
     "_build",
     "Thumbs.db",
     ".DS_Store",
-    # Keep the draft tutorials out of the site until they are ready to publish.
-    "tutorials/index.rst",
-    "tutorials/0[2-8]_*.ipynb",
 ]
 
 source_suffix = {
@@ -67,6 +64,7 @@ autodoc_mock_imports = [
 ]
 
 nb_render_markdown_format = "myst"
+myst_heading_anchors = 3
 myst_enable_extensions = [
     "colon_fence",
     "deflist",
