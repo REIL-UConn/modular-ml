@@ -526,16 +526,11 @@ class Optimizer(Configurable, Stateful):
         """
         self._check_optimizer()
 
-        if self._backend == Backend.JAX:
-            return  # JAX gradients are explicit; optimizer moments must be retained.
+        if self._backend in (Backend.JAX, Backend.TENSORFLOW):
+            return  # Gradients are passed explicitly, and optimizer state is retained.
 
         if self._backend == Backend.TORCH:
             self.instance.zero_grad()
-
-        elif self._backend == Backend.TENSORFLOW:
-            tf = ensure_tensorflow()
-            for var in self.instance.variables():
-                var.assign(tf.zeros_like(var))
 
         else:
             raise BackendNotSupportedError(

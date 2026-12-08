@@ -40,6 +40,18 @@ jobs:
       - run: pip install nox
       - run: nox -s unit
 
+  tensorflow_tests:
+    name: TensorFlow tests (Windows / Python 3.12)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e . pytest tensorflow==2.22.0
+      - run: python -c "import tensorflow"
+      - run: python -m pytest tests/integration/test_tensorflow_training.py tests/unit/utils/test_lazy_tensorflow.py
+
   coverage:
     name: Coverage (Ubuntu / Python 3.10)
     runs-on: ubuntu-latest
