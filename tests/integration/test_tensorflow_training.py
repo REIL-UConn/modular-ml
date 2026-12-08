@@ -25,8 +25,8 @@ tf = pytest.importorskip("tensorflow")
 
 @pytest.mark.integration
 @pytest.mark.parametrize("global_optimizer", [True, False], ids=["graph", "node"])
-def test_tensorflow_optimizer_updates_model_weights(global_optimizer):
-    """Train a wrapped Keras model with Adam at either optimizer scope."""
+def test_tensorflow_resumes_from_disk_checkpoint(global_optimizer, tmp_path):
+    """Train and resume a wrapped Keras model with Adam at either optimizer scope."""
     exp = Experiment(label="tensorflow_train", registration_policy="overwrite")
     fs = FeatureSet.from_dict(
         label="regression",
@@ -81,6 +81,30 @@ def test_tensorflow_optimizer_updates_model_weights(global_optimizer):
     evaluation_modes = [entry.kwargs.get("training") for entry in call.call_args_list]
     assert evaluation_modes == [False, False]
 
+    exp.set_checkpoint_dir(tmp_path)
+    checkpoint = exp.save_checkpoint("after_two_updates")
+    continuation = TrainPhase.from_split(
+        label="resume",
+        split="train",
+        sampler=SimpleSampler(batch_size=2),
+        losses=phase.losses,
+        n_epochs=1,
+    )
+    exp.run_phase(continuation)
+    uninterrupted_weights = model.get_weights()
+    assert int(optimizer.instance.iterations.numpy()) == 3
+
+    exp.restore_checkpoint(checkpoint)
+    exp.run_phase(continuation)
+
+    assert int(optimizer.instance.iterations.numpy()) == 3
+    for restored, expected in zip(
+        model.get_weights(),
+        uninterrupted_weights,
+        strict=True,
+    ):
+        np.testing.assert_array_equal(restored, expected)
+
 
 @pytest.mark.integration
 def test_tensorflow_wrapper_restores_all_weights_in_equivalent_model():
@@ -123,3 +147,51 @@ def test_tensorflow_wrapper_restores_legacy_named_weights():
     wrapper.set_state({"weights": weights})
 
     np.testing.assert_allclose(wrapper(tf.constant([[1.0, 2.0]])).numpy(), [[4.0]])
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("parameters_at_build", [True, False], ids=["eager", "lazy"])
+def test_tensorflow_adam_checkpoint_continues_identically(parameters_at_build):
+    """Restore iteration and moments before the first resumed update."""
+    variable = tf.Variable([1.0, -2.0])
+    optimizer = Optimizer("adam", backend=Backend.TENSORFLOW)
+    optimizer.build()
+    optimizer.step(grads=[tf.constant([0.3, -0.2])], variables=[variable])
+    optimizer.step(grads=[tf.constant([-0.1, 0.5])], variables=[variable])
+
+    state = optimizer.get_state()
+    assert state["internal"]["weights"] is not None
+    restored_variable = tf.Variable(variable.numpy())
+    restored = Optimizer.from_config(optimizer.get_config())
+    restored.set_state(state)
+    restored.build(parameters=[restored_variable] if parameters_at_build else None)
+    if parameters_at_build:
+        assert int(restored.instance.iterations.numpy()) == 2
+
+    grads = [tf.constant([0.6, -0.4])]
+    optimizer.step(grads=grads, variables=[variable])
+    restored.step(grads=grads, variables=[restored_variable])
+
+    assert int(restored.instance.iterations.numpy()) == 3
+    np.testing.assert_array_equal(restored_variable.numpy(), variable.numpy())
+
+
+@pytest.mark.integration
+def test_tensorflow_adam_restores_state_from_before_first_step():
+    """Discard slots from later steps when rolling back to a fresh optimizer."""
+    variable = tf.Variable([1.0, -2.0])
+    initial_value = variable.numpy()
+    optimizer = Optimizer("adam", backend=Backend.TENSORFLOW)
+    optimizer.build()
+    state = optimizer.get_state()
+    grads = [tf.constant([0.3, -0.2])]
+    optimizer.step(grads=grads, variables=[variable])
+    first_update = variable.numpy()
+    optimizer.step(grads=grads, variables=[variable])
+
+    variable.assign(initial_value)
+    optimizer.set_state(state)
+    optimizer.step(grads=grads, variables=[variable])
+
+    assert int(optimizer.instance.iterations.numpy()) == 1
+    np.testing.assert_array_equal(variable.numpy(), first_update)

@@ -6,6 +6,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
 from modularml.core.io.protocols import Configurable, Stateful
 from modularml.utils.data.comparators import deep_equal
 from modularml.utils.environment.optional_imports import (
@@ -72,7 +74,7 @@ class Optimizer(Configurable, Stateful):
         parameters (Any | None):
             Stored model parameters used for PyTorch optimizer construction.
         _pending_state (dict[str, Any] | None):
-            Deferred backend state restored after :meth:`Optimizer.build`.
+            Deferred backend state restored at build time or before a TensorFlow step.
 
     """
 
@@ -364,7 +366,8 @@ class Optimizer(Configurable, Stateful):
 
         Args:
             parameters (Any | None):
-                Trainable parameters required when building PyTorch optimizers.
+                Trainable parameters for PyTorch and JAX. For TensorFlow, providing
+                variables allows optimizer slots to be restored during the build.
             backend (Backend | None):
                 Backend override enforced before construction.
             force_rebuild (bool):
@@ -455,7 +458,9 @@ class Optimizer(Configurable, Stateful):
             self._jax_state = self.instance.init(parameters)
 
         # If we have a pending internal state (from from_state), restore it now
-        if self._pending_state is not None:
+        if self.backend == Backend.TENSORFLOW:
+            self._restore_tensorflow_state(parameters)
+        elif self._pending_state is not None:
             self._restore_internal_state(self._pending_state)
             self._pending_state = None
 
@@ -505,6 +510,16 @@ class Optimizer(Configurable, Stateful):
                     "set in Optimizer.step()."
                 )
                 raise ValueError(msg)
+            if self._pending_state is not None:
+                variables = list(variables)
+                if (
+                    getattr(self.instance, "built", False)
+                    and self._pending_state.get("weights") is not None
+                ):
+                    # The snapshot may predate the current optimizer's slots.
+                    self.build(parameters=variables, force_rebuild=True)
+                else:
+                    self._restore_tensorflow_state(variables)
             self.instance.apply_gradients(zip(grads, variables, strict=True))
 
         else:
@@ -609,7 +624,7 @@ class Optimizer(Configurable, Stateful):
 
     def set_state(self, state: dict[str, Any]) -> None:
         """
-        Store serialized state for later restoration during :meth:`build`.
+        Store serialized state for restoration at build time or before a TensorFlow step.
 
         Args:
             state (dict[str, Any]):
@@ -646,11 +661,9 @@ class Optimizer(Configurable, Stateful):
             return {"state_dict": self.instance.state_dict()}
 
         if self._backend == Backend.TENSORFLOW:
-            try:
-                return {"weights": self.instance.get_weights()}
-            except AttributeError:
-                # Optimizer not yet initialized with variables
-                return {"weights": None}
+            if self._pending_state is not None:
+                return deepcopy(self._pending_state)
+            return {"weights": [var.numpy() for var in self._tensorflow_variables()]}
 
         return None
 
@@ -681,16 +694,42 @@ class Optimizer(Configurable, Stateful):
             if d_state is not None:
                 self.instance.load_state_dict(d_state)
 
-        elif self._backend == Backend.TENSORFLOW:
-            weights = state.get("weights")
-            if weights is not None:
-                self.instance.set_weights(weights)
-
         else:
             raise BackendNotSupportedError(
                 backend=self._backend,
                 method="Optimizer._restore_internal_state()",
             )
+
+    def _tensorflow_variables(self):
+        """Return optimizer variables across Keras versions."""
+        variables = self.instance.variables
+        return variables() if callable(variables) else variables
+
+    def _restore_tensorflow_state(self, parameters=None) -> None:
+        """Restore optimizer variables, deferring slot creation until parameters exist."""
+        if self._pending_state is None:
+            return
+        weights = self._pending_state.get("weights")
+        if weights is None:
+            self._pending_state = None
+            return
+
+        variables = self._tensorflow_variables()
+        if len(variables) < len(weights) and not getattr(self.instance, "built", False):
+            if parameters is None:
+                return
+            self.instance.build(list(parameters))
+            variables = self._tensorflow_variables()
+
+        if len(variables) != len(weights) or any(
+            tuple(var.shape) != np.shape(value)
+            for var, value in zip(variables, weights, strict=True)
+        ):
+            msg = "TensorFlow optimizer variables do not match the saved state."
+            raise ValueError(msg)
+        for var, value in zip(variables, weights, strict=True):
+            var.assign(value)
+        self._pending_state = None
 
     # ================================================
     # Serialization

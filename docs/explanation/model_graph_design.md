@@ -159,7 +159,9 @@ When a node receives input from an upstream node using a different backend, the 
 
 Each backend's model wrapper is responsible for its own forward/backward logic:
 - **PyTorch** nodes use `torch.no_grad()` for evaluation and standard autograd for training.
-- **TensorFlow** nodes use `tf.GradientTape` for training and direct calls for evaluation.
+- **TensorFlow** nodes use `tf.GradientTape` for training. Wrapped Keras models
+  receive `training=True` when an unfrozen node trains with either a node-level
+  or a graph-level optimizer. Evaluation and frozen nodes use inference mode.
 - **Scikit-learn** nodes use `fit()` / `partial_fit()` for training and `predict()` / `transform()` for evaluation.
 
 This delegation means the graph does not need to understand backend internals—it simply calls the protocol methods (`train_step`, `eval_step`, `fit_step`) and lets each node handle its own execution semantics.
