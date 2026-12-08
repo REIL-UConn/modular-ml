@@ -66,7 +66,7 @@ def run_examples(session):
     if nb_files:
         session.run("nbstripout", *[str(f) for f in nb_files])
 
-    notebooks = session.posargs or ["docs/how_to/", "docs/tutorials/"]
+    notebooks = session.posargs or ["docs/tutorials/"]
     session.run("pytest", "--nbmake", *notebooks, external=True)
 
 

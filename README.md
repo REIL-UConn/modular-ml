@@ -84,7 +84,7 @@ pip install git+https://github.com/REIL-UConn/modular-ml.git
 
 ## Explore More
 - **[Explanation](https://modular-ml.readthedocs.io/en/latest/explanation/index.html)** – Conceptual material that explains why ModularML is structured the way it is.
-- **[How-To](https://modular-ml.readthedocs.io/en/latest/how_to/index.html)** – Deep dive into core components of the ModularML framework and explore complete walkthroughs of solving common machine learning tasks with ModularML.
+- **[Tutorials](https://modular-ml.readthedocs.io/en/latest/tutorials/index.html)** – Follow the battery modeling workflow or use the focused guides for individual ModularML components.
 - **[API Reference](https://modular-ml.readthedocs.io/en/latest/reference/index.html)** – API reference, component explanations, configuration guides, and tutorials.
 - **[Discussions](https://github.com/REIL-UConn/modular-ml/discussions)** – Join the community, ask questions, suggest features, or share use cases.
 

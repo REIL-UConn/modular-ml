@@ -82,7 +82,7 @@ quickstart.
 For other column layouts, see
 :ref:`how to create a FeatureSet from your data <01-create-featureset-creating-a-featureset>`.
 For measured battery pulse data, see the dataset setup in the
-:doc:`battery state-of-health guide <tutorials/01_basic_training>`.
+:doc:`Battery Modeling Tutorial <tutorials/battery_modeling>`.
 
 Build the experiment
 --------------------
@@ -189,6 +189,6 @@ Next steps
   to see how the data, model graph, and experiment fit together.
 
 If multiple rows come from the same physical cell, keep its identifier as a
-tag and split by cell. The :doc:`battery state-of-health guide <tutorials/01_basic_training>`
+tag and split by cell. The :doc:`Battery Modeling Tutorial <tutorials/battery_modeling>`
 shows how to group splits by ``cell_id`` and run cross-validation on measured
 battery data.

@@ -25,15 +25,15 @@ Find your next step
 .. grid:: 1 2 2 2
    :gutter: 3
 
-   .. grid-item-card:: Estimate battery state of health
-      :link: tutorials/01_basic_training
+   .. grid-item-card:: Battery Modeling Tutorial
+      :link: tutorials/battery_modeling
       :link-type: doc
 
-      Train on measured battery voltage traces, run three-fold
-      cross-validation grouped by cell, and plot state-of-health predictions.
+      Compare three PyTorch models on measured battery voltage traces and
+      cross-validate the best model by cell.
 
    .. grid-item-card:: Solve a specific task
-      :link: how_to/index
+      :link: tutorials/index
       :link-type: doc
 
       Load and split data, build or merge model nodes, apply scalers, or add
@@ -61,20 +61,20 @@ How an experiment fits together
 
 #. **Prepare data.** A ``FeatureSet`` organizes features, targets, and tags.
    Named splits select rows, scalers apply transforms, and samplers turn
-   selections into batches. :doc:`Create a FeatureSet <how_to/01_create_featureset>`.
+   selections into batches. :doc:`Create a FeatureSet <tutorials/01_create_featureset>`.
 #. **Connect models.** A ``ModelGraph`` wires model nodes and merge nodes into
    a pipeline. Use a single model or build branches that combine outputs.
-   :doc:`Build a ModelGraph <how_to/03_create_modelgraph>`.
+   :doc:`Build a ModelGraph <tutorials/03_create_modelgraph>`.
 #. **Run and reproduce an experiment.** An ``Experiment`` runs fit, train, and
    evaluation phases in order and records their results. Save configuration
    and trained state to share or resume a run.
-   :doc:`Create an experiment <how_to/05_create_experiment>`.
+   :doc:`Create an experiment <tutorials/05_create_experiment>`.
 
 .. toctree::
    :maxdepth: 1
    :hidden:
 
    /quickstart
-   /how_to/index
+   /tutorials/index
    /explanation/index
    /reference/index
