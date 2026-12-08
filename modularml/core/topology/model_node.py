@@ -899,20 +899,21 @@ class ModelNode(ComputeNode):
             )
             ctx.set_output(node_id=self.node_id, batch=out_batch)
 
-        # Compute losses
-        for loss in losses:
-            weighted_raw_loss = loss.compute(ctx=ctx)
-            lr = LossRecord(
-                label=loss.label,
-                node_id=loss.node_id,
-                trainable=weighted_raw_loss,
-            )
-            loss_records.append(lr)
+            for loss in losses:
+                weighted_raw_loss = loss.compute(ctx=ctx)
+                lr = LossRecord(
+                    label=loss.label,
+                    node_id=loss.node_id,
+                    trainable=weighted_raw_loss,
+                )
+                loss_records.append(lr)
 
-        # Backward + opt step
-        lc = LossCollection(records=loss_records)
-        grads = tape.gradient(lc.trainable, self._model.trainable_variables)
-        self._optimizer.step(grads=grads, variables=self._model.trainable_variables)
+            lc = LossCollection(records=loss_records)
+            total_loss = lc.trainable
+
+        variables = self._model.trainable_variables
+        grads = tape.gradient(total_loss, variables)
+        self._optimizer.step(grads=grads, variables=variables)
 
         # Record loss collection
         ctx.add_losses(lc)

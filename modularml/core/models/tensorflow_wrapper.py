@@ -366,11 +366,11 @@ class TensorflowModelWrapper(BaseModel):
     # ================================================
     # Forward Pass
     # ================================================
-    def forward(self, x):
-        """Run a forward pass through the wrapped Keras model."""
+    def forward(self, x, *, training: bool = False):
+        """Run the wrapped Keras model in training or inference mode."""
         if not self.is_built:
             self.build(input_shape=tuple(x.shape[1:]))
-        return self.model(x, training=False)
+        return self.model(x, training=training)
 
     # ================================================
     # Weight Handling
