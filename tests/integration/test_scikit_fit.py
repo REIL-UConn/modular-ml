@@ -15,8 +15,12 @@ from modularml.core.topology.model_node import ModelNode
 @pytest.mark.integration
 @pytest.mark.filterwarnings("error::sklearn.exceptions.DataConversionWarning")
 @pytest.mark.parametrize("target_keys", [["y"], ["y", "z"]])
-def test_mlp_regressor_fit_phase_target_shape(target_keys):
-    """Fit scalar and multi-output regression targets without conversion warnings."""
+def test_mlp_regressor_fit_phase_target_shape(target_keys, monkeypatch):
+    """Fit both target shapes without conversion warnings or a PyTorch dependency."""
+    monkeypatch.setattr(
+        "modularml.core.topology.compute_node.check_torch",
+        lambda: None,
+    )
     exp = Experiment(label="mlp_fit", registration_policy="overwrite")
     x = np.linspace(0, 1, 20)
     fs = FeatureSet.from_dict(
