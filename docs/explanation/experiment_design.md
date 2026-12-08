@@ -176,6 +176,13 @@ Phase-level checkpointing is primarily used for model restoration. EarlyStopping
 
 Experiment-level checkpointing saves the full experiment state at experiment lifecycle boundaries: `experiment_start`, `experiment_end`, `phase_start`, `phase_end`, `group_start`, `group_end`. This captures broader state than phase checkpoints—not just model weights, but the full registered node graph.
 
+To resume TensorFlow training from an experiment checkpoint, call
+`experiment.restore_checkpoint(path)` before running the next training phase.
+With the same model and optimizer configuration, this restores model weights
+and optimizer variables, including Adam's iteration counter and moment
+estimates. Older checkpoints with `weights: None` for the optimizer lack the
+state needed to reproduce the next update.
+
 When both levels are configured, the experiment propagates its checkpoint directory to child phases, ensuring a shared directory structure. During callback execution, experiment checkpointing is temporarily suppressed (via the `_checkpointing_disabled` flag) to prevent recursive state saves triggered by callbacks that execute phases.
 
 The two levels complement each other: phase checkpoints provide fine-grained training snapshots (per-epoch, per-batch), while experiment checkpoints provide coarse-grained workflow snapshots (per-phase, per-group). A typical configuration might save experiment state at phase boundaries and model state every N epochs within training phases.
