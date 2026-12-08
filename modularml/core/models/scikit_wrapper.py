@@ -7,6 +7,7 @@ from enum import Enum
 from typing import Any
 
 import numpy as np
+from sklearn.neural_network import MLPRegressor
 
 from modularml.core.models.base_model import BaseModel
 from modularml.utils.data.shape_utils import ensure_tuple_shape
@@ -240,6 +241,14 @@ class ScikitModelWrapper(BaseModel):
                 Training targets. Shape depends on the estimator.
 
         """
+        # MLPRegressor expects a vector for a single output.
+        if (
+            isinstance(self.model, MLPRegressor)
+            and isinstance(y, np.ndarray)
+            and y.ndim == 2
+            and y.shape[1] == 1
+        ):
+            y = y[:, 0]
         self.model.fit(self._as_2d(x), y)
         self._is_fitted = True
 
