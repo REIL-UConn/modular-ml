@@ -1,8 +1,11 @@
+"""Example datasets for ModularML tutorials."""
+
+import hashlib
 import pickle
+import tempfile
 import urllib.request
 import warnings
 from pathlib import Path
-from typing import Literal
 
 import numpy as np
 
@@ -199,97 +202,60 @@ def _process_finetuning_data(data: dict) -> dict:
     return cleaned_data
 
 
-def get_dataset(
-    chemistry: Literal["NMC", "LFP"],
-    save_dir: Path,
-    study: str = "finetuning",
-) -> dict:
+_NMC_URL = (
+    "https://raw.githubusercontent.com/REIL-UConn/"
+    "fine-tuning-for-rapid-soh-estimation/main/"
+    "processed_data/UConn-ILCC-NMC/data_slowpulse_1.pkl"
+)
+_NMC_SHA256 = "e2ce7e3b80204f8277c8561b73662e7e65f2c4da0cb04a143567c0823b940e38"
+
+
+def _load_nmc_file(path: Path) -> dict:
+    with path.open("rb") as file:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+        if digest.hexdigest() != _NMC_SHA256:
+            msg = f"Unexpected NMC pulse file checksum. Remove {path} and retry."
+            raise ValueError(msg)
+        file.seek(0)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=DeprecationWarning)
+            return pickle.load(file)
+
+
+def load_battery_pulse_data(
+    cache_dir: str | Path = "data/battery_pulses",
+) -> dict[str, np.ndarray]:
     """
-    Retrieves the specified dataset as a dict ready for FeatureSet.from_dict().
+    Load paired NMC battery pulses and SOH labels from the UConn-ILCC study.
 
-    Downloads raw data if needed, processes it, and caches the cleaned dict
-    for fast reload on subsequent calls.
-
-    Args:
-        chemistry: Battery chemistry type ("NMC" or "LFP")
-        save_dir: Directory for downloads and cache
-        study: Dataset identifier (currently only "finetuning" supported)
-
-    Returns:
-        Dictionary with keys:
-            - chg_voltage: Charge pulse voltage curves (N, 101)
-            - dchg_voltage: Discharge pulse voltage curves (N, 101)
-            - chg_current: Charge pulse current profiles (N, 101)
-            - dchg_current: Discharge pulse current profiles (N, 101)
-            - soh: State of health values (N,)
-            - cell_id: Cell identifiers (N,)
-            - group_id: Cycling group identifiers (N,)
-            - rpt: RPT (reference performance test) numbers (N,)
-            - num_cycles: Cycle counts per RPT (N,)
-            - num_cycles_cumulative: Cumulative cycle counts (N,)
-            - expected_soc: Expected SOC levels (N,)
-            - true_soc: Coulomb-counted SOC levels (N,)
-
-    Raises:
-        ValueError: If study is not supported
-
+    The first call downloads the study's processed NMC pulse file. Later calls
+    reuse the verified download. The default directory is relative to the
+    current working directory. To run offline, put the official
+    ``data_slowpulse_1.pkl`` file in ``cache_dir`` before calling this function.
+    The returned arrays can be passed to ``FeatureSet.from_dict``.
     """
+    cache_dir = Path(cache_dir).expanduser()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    path = cache_dir / "data_slowpulse_1.pkl"
+    if path.is_file():
+        return _process_finetuning_data(_load_nmc_file(path))
 
-    def _download_raw_data() -> Path:
-        """Download raw pulse data from GitHub if not already present."""
-        raw_data_file = save_dir / f"pulse_data_{chemistry_lower}.pkl"
-
-        if raw_data_file.exists():
-            print(f"Raw data already downloaded: {raw_data_file}")
-            return raw_data_file
-
-        # Download pulse data
-        url_data = (
-            f"https://raw.githubusercontent.com/REIL-UConn/fine-tuning-for-rapid-soh-estimation/main/"
-            f"processed_data/UConn-ILCC-{chemistry_upper}/data_slowpulse_1.pkl"
-        )
-        print(f"Downloading {chemistry_upper} pulse data from GitHub...")
+    with tempfile.TemporaryDirectory(dir=cache_dir) as temp_dir:
+        pending = Path(temp_dir) / path.name
         try:
-            urllib.request.urlretrieve(url_data, raw_data_file)  # noqa: S310
-            print(f"Download complete: {raw_data_file}")
-        except Exception as e:
-            msg = f"Failed to download {chemistry_upper} data: {e}"
-            raise RuntimeError(msg) from e
+            urllib.request.urlretrieve(_NMC_URL, pending)
+        except OSError as exc:
+            msg = (
+                f"Could not download the NMC pulse data. Download {_NMC_URL} to {path}."
+            )
+            raise RuntimeError(msg) from exc
+        raw_data = _load_nmc_file(pending)
+        pending.replace(path)
 
-        return raw_data_file
+    return _process_finetuning_data(raw_data)
 
-    if study != "finetuning":
-        msg = (
-            f"Study '{study}' not supported. Only 'finetuning' is currently available."
-        )
-        raise ValueError(msg)
 
-    chemistry_lower = chemistry.lower()
-    chemistry_upper = chemistry.upper()
-
-    # Create save directory
-    save_dir = Path(save_dir)
-    save_dir.mkdir(exist_ok=True, parents=True)
-
-    # Check for cached cleaned data
-    cache_file = save_dir / f"cleaned_data_{chemistry_lower}_{study}.pkl"
-    if cache_file.exists():
-        # print(f"Loading cached cleaned data for {chemistry_upper}...")
-        with cache_file.open("rb") as f:
-            return pickle.load(f)
-    print(f"Cached data not found. Processing {chemistry_upper} dataset...")
-
-    # Download raw data if needed
-    raw_data_file = _download_raw_data()
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", category=DeprecationWarning)
-        with raw_data_file.open("rb") as f:
-            data = pickle.load(f)
-
-    # Process & cache
-    cleaned_data = _process_finetuning_data(data)
-    print(f"Caching cleaned data to {cache_file}...")
-    with cache_file.open("wb") as f:
-        pickle.dump(cleaned_data, f)
-
-    return cleaned_data
+if __name__ == "__main__":
+    load_battery_pulse_data()
