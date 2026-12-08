@@ -7,6 +7,7 @@ import pytest
 
 from modularml import (
     AppliedLoss,
+    EvalPhase,
     Experiment,
     FeatureSet,
     Loss,
@@ -63,11 +64,19 @@ def test_tensorflow_optimizer_updates_model_weights(global_optimizer):
     with patch.object(model, "call", wraps=model.call) as call:
         exp.run_phase(phase)
 
-    if not global_optimizer:
-        assert [entry.kwargs.get("training") for entry in call.call_args_list] == [
-            True,
-            True,
-        ]
+    training_modes = [entry.kwargs.get("training") for entry in call.call_args_list]
+    assert training_modes == [True, True]
 
     assert np.all(layer.kernel.numpy() > kernel_before)
     assert int(optimizer.instance.iterations.numpy()) == 2
+
+    evaluation = EvalPhase.from_split(
+        label="eval",
+        split="val",
+        batch_size=1,
+    )
+    with patch.object(model, "call", wraps=model.call) as call:
+        exp.run_phase(evaluation)
+
+    evaluation_modes = [entry.kwargs.get("training") for entry in call.call_args_list]
+    assert evaluation_modes == [False, False]
