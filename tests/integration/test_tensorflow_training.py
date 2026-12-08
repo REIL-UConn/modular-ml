@@ -1,5 +1,7 @@
 """Integration tests for TensorFlow training through a ModelGraph."""
 
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 
@@ -21,8 +23,9 @@ tf = pytest.importorskip("tensorflow")
 
 
 @pytest.mark.integration
-def test_tensorflow_global_optimizer_updates_model_weights():
-    """Train a wrapped Keras model with graph-level Adam."""
+@pytest.mark.parametrize("global_optimizer", [True, False], ids=["graph", "node"])
+def test_tensorflow_optimizer_updates_model_weights(global_optimizer):
+    """Train a wrapped Keras model with Adam at either optimizer scope."""
     exp = Experiment(label="tensorflow_train", registration_policy="overwrite")
     fs = FeatureSet.from_dict(
         label="regression",
@@ -33,13 +36,14 @@ def test_tensorflow_global_optimizer_updates_model_weights():
     fs.split_random(ratios={"train": 0.5, "val": 0.5})
     layer = tf.keras.layers.Dense(1, kernel_initializer="zeros")
     model = tf.keras.Sequential([layer])
+    optimizer = Optimizer("adam", backend=Backend.TENSORFLOW)
     node = ModelNode(
         label="regressor",
         model=TensorflowModelWrapper(model=model, model_kwargs={}),
         upstream_ref=fs.reference(features="x", targets="y"),
+        optimizer=None if global_optimizer else optimizer,
     )
-    optimizer = Optimizer("adam", backend=Backend.TENSORFLOW)
-    graph = ModelGraph([node], optimizer=optimizer)
+    graph = ModelGraph([node], optimizer=optimizer if global_optimizer else None)
     graph.build()
     kernel_before = layer.kernel.numpy()
 
@@ -56,7 +60,14 @@ def test_tensorflow_global_optimizer_updates_model_weights():
         ],
         n_epochs=1,
     )
-    exp.run_phase(phase)
+    with patch.object(model, "call", wraps=model.call) as call:
+        exp.run_phase(phase)
+
+    if not global_optimizer:
+        assert [entry.kwargs.get("training") for entry in call.call_args_list] == [
+            True,
+            True,
+        ]
 
     assert np.all(layer.kernel.numpy() > kernel_before)
     assert int(optimizer.instance.iterations.numpy()) == 2
