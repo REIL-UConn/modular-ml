@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from modularml.core.experiment.experiment_context import ExperimentContext
 from modularml.core.io.checkpoint import Checkpoint
 from modularml.core.io.protocols import Configurable, Stateful
+from modularml.core.models.tensorflow_wrapper import TensorflowModelWrapper
 from modularml.core.references.featureset_reference import FeatureSetReference
 from modularml.core.topology.compute_node import ComputeNode, TForward
 from modularml.core.topology.graph_node import GraphNode
@@ -1527,6 +1528,7 @@ class ModelGraph(Configurable, Stateful, Summarizable):
         *,
         active_nodes: list[str | GraphNode] | None = None,
         accelerator: Accelerator | str | None = None,
+        training: bool = False,
     ) -> dict[str, Batch]:
         """
         Execute a forward pass through the ModelGraph.
@@ -1545,6 +1547,9 @@ class ModelGraph(Configurable, Stateful, Summarizable):
 
             accelerator (Accelerator | str | None, optional):
                 Optional accelerator shared by the phase that runs this graph.
+
+            training (bool, optional):
+                Run unfrozen Keras model nodes in training mode. Defaults to False.
 
         Returns:
             dict[str, TForward]:
@@ -1592,7 +1597,18 @@ class ModelGraph(Configurable, Stateful, Summarizable):
                 backend=node.backend,
             )
             # Forward pass & record outputs
-            out_batch = node.forward(inp_data, accelerator=node_accelerator)
+            forward_kwargs = {}
+            if (
+                training
+                and isinstance(node, ModelNode)
+                and isinstance(node.model, TensorflowModelWrapper)
+            ):
+                forward_kwargs["training"] = not node.is_frozen
+            out_batch = node.forward(
+                inp_data,
+                accelerator=node_accelerator,
+                **forward_kwargs,
+            )
             outputs[n_id] = out_batch
 
         return outputs
@@ -1798,6 +1814,7 @@ class ModelGraph(Configurable, Stateful, Summarizable):
                 inputs=ctx.inputs,
                 active_nodes=active_nodes,
                 accelerator=accelerator,
+                training=True,
             )
             for n_id, batch in outputs.items():
                 ctx.set_output(node_id=n_id, batch=batch)
