@@ -51,6 +51,10 @@ and evaluation into the corresponding ModularML phases.
 TensorFlow and Keras
 ~~~~~~~~~~~~~~~~~~~~
 
+On Windows or Linux, install TensorFlow in the same environment as ModularML
+with ``python -m pip install tensorflow``. The ModularML TensorFlow extra
+installs TensorFlow on macOS only.
+
 Pass your existing ``tf.keras.Model`` directly to ``ModelNode``. Replace the
 ``model.fit()`` call with ``TrainPhase``. Configure its loss, optimizer,
 batch size, and epoch count explicitly from the original run.
@@ -95,7 +99,9 @@ scikit-learn
 
 Use ``FitPhase`` for an estimator or pipeline that trains via ``fit()``.
 Explicit batch mode also preserves a baseline that calls ``fit()`` on an
-estimator that offers both methods.
+estimator that offers both methods. This path works without PyTorch.
+For ``MLPRegressor``, the wrapper converts a single target column to a vector
+and preserves all columns for multi-output regression.
 
 .. code-block:: python
 
