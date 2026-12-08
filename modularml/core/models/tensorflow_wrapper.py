@@ -376,10 +376,14 @@ class TensorflowModelWrapper(BaseModel):
     # Weight Handling
     # ================================================
     def get_weights(self) -> dict[str, np.ndarray]:
-        """Return Keras variables as numpy arrays keyed by name."""
+        """Return Keras variables as NumPy arrays keyed by model variable order."""
         if not self.is_built:
             return {}
-        return {var.name: var.numpy() for var in self.model.variables}
+        # Keras can reuse names across layers and generate new layer names on rebuild.
+        return {
+            f"variables/{index}": var.numpy()
+            for index, var in enumerate(self.model.variables)
+        }
 
     def set_weights(self, weights: dict[str, np.ndarray]) -> None:
         """Restore numpy-based weights produced by :meth:`get_weights`."""
@@ -388,8 +392,12 @@ class TensorflowModelWrapper(BaseModel):
         if self.model is None:
             raise RuntimeError("Cannot set weights before model is built.")
 
-        # Build a lookup from variable name to variable
-        var_map = {var.name: var for var in self.model.variables}
+        variables = self.model.variables
+        # Keep accepting snapshots keyed by the original Keras variable names.
+        var_map = {var.name: var for var in variables}
+        var_map.update(
+            {f"variables/{index}": var for index, var in enumerate(variables)},
+        )
         for name, value in weights.items():
             if name not in var_map:
                 msg = (
