@@ -25,8 +25,8 @@ tf = pytest.importorskip("tensorflow")
 
 @pytest.mark.integration
 @pytest.mark.parametrize("global_optimizer", [True, False], ids=["graph", "node"])
-def test_tensorflow_optimizer_updates_model_weights(global_optimizer):
-    """Train a wrapped Keras model with Adam at either optimizer scope."""
+def test_tensorflow_resumes_from_disk_checkpoint(global_optimizer, tmp_path):
+    """Train and resume a wrapped Keras model with Adam at either optimizer scope."""
     exp = Experiment(label="tensorflow_train", registration_policy="overwrite")
     fs = FeatureSet.from_dict(
         label="regression",
@@ -80,6 +80,30 @@ def test_tensorflow_optimizer_updates_model_weights(global_optimizer):
 
     evaluation_modes = [entry.kwargs.get("training") for entry in call.call_args_list]
     assert evaluation_modes == [False, False]
+
+    exp.set_checkpoint_dir(tmp_path)
+    checkpoint = exp.save_checkpoint("after_two_updates")
+    continuation = TrainPhase.from_split(
+        label="resume",
+        split="train",
+        sampler=SimpleSampler(batch_size=2),
+        losses=phase.losses,
+        n_epochs=1,
+    )
+    exp.run_phase(continuation)
+    uninterrupted_weights = model.get_weights()
+    assert int(optimizer.instance.iterations.numpy()) == 3
+
+    exp.restore_checkpoint(checkpoint)
+    exp.run_phase(continuation)
+
+    assert int(optimizer.instance.iterations.numpy()) == 3
+    for restored, expected in zip(
+        model.get_weights(),
+        uninterrupted_weights,
+        strict=True,
+    ):
+        np.testing.assert_array_equal(restored, expected)
 
 
 @pytest.mark.integration
