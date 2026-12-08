@@ -140,7 +140,7 @@ disable_warnings = ["couldnt-parse", "module-not-measured"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["modularml"]
+include = ["modularml", "modularml.*"]
 exclude = ["docs*", "examples*"]
 
 [tool.setuptools_scm]
