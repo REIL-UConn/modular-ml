@@ -123,3 +123,51 @@ def test_tensorflow_wrapper_restores_legacy_named_weights():
     wrapper.set_state({"weights": weights})
 
     np.testing.assert_allclose(wrapper(tf.constant([[1.0, 2.0]])).numpy(), [[4.0]])
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("parameters_at_build", [True, False], ids=["eager", "lazy"])
+def test_tensorflow_adam_checkpoint_continues_identically(parameters_at_build):
+    """Restore iteration and moments before the first resumed update."""
+    variable = tf.Variable([1.0, -2.0])
+    optimizer = Optimizer("adam", backend=Backend.TENSORFLOW)
+    optimizer.build()
+    optimizer.step(grads=[tf.constant([0.3, -0.2])], variables=[variable])
+    optimizer.step(grads=[tf.constant([-0.1, 0.5])], variables=[variable])
+
+    state = optimizer.get_state()
+    assert state["internal"]["weights"] is not None
+    restored_variable = tf.Variable(variable.numpy())
+    restored = Optimizer.from_config(optimizer.get_config())
+    restored.set_state(state)
+    restored.build(parameters=[restored_variable] if parameters_at_build else None)
+    if parameters_at_build:
+        assert int(restored.instance.iterations.numpy()) == 2
+
+    grads = [tf.constant([0.6, -0.4])]
+    optimizer.step(grads=grads, variables=[variable])
+    restored.step(grads=grads, variables=[restored_variable])
+
+    assert int(restored.instance.iterations.numpy()) == 3
+    np.testing.assert_array_equal(restored_variable.numpy(), variable.numpy())
+
+
+@pytest.mark.integration
+def test_tensorflow_adam_restores_state_from_before_first_step():
+    """Discard slots from later steps when rolling back to a fresh optimizer."""
+    variable = tf.Variable([1.0, -2.0])
+    initial_value = variable.numpy()
+    optimizer = Optimizer("adam", backend=Backend.TENSORFLOW)
+    optimizer.build()
+    state = optimizer.get_state()
+    grads = [tf.constant([0.3, -0.2])]
+    optimizer.step(grads=grads, variables=[variable])
+    first_update = variable.numpy()
+    optimizer.step(grads=grads, variables=[variable])
+
+    variable.assign(initial_value)
+    optimizer.set_state(state)
+    optimizer.step(grads=grads, variables=[variable])
+
+    assert int(optimizer.instance.iterations.numpy()) == 1
+    np.testing.assert_array_equal(variable.numpy(), first_update)
