@@ -7,6 +7,22 @@ End-to-end workflows
 Start with measured battery voltage traces, or choose the companion tutorial
 to use TensorFlow, JAX, or scikit-learn.
 
+To run the tutorials in your own project, 
+Save :download:`battery_pulse_data.py <battery_pulse_data.py>` next to
+the notebook or script. Install ModularML in the notebook or script's Python environment and run
+the data loading cell. It fetches the study file into ``data/battery_pulses/``
+in the notebook's working directory.
+
+To fetch the data ahead of time, run ``python battery_pulse_data.py`` from your
+project with ModularML installed. You can also use the helper from your own
+Python script. Pass ``cache_dir`` to choose where the dataset is saved.
+
+.. code-block:: python
+
+   from battery_pulse_data import load_battery_pulse_data
+
+   dataset = load_battery_pulse_data(cache_dir="data/battery_pulses")
+
 .. toctree::
    :maxdepth: 1
    :titlesonly:

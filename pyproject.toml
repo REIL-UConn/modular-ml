@@ -143,9 +143,6 @@ where = ["."]
 include = ["modularml", "modularml.*"]
 exclude = ["docs*", "examples*"]
 
-[tool.setuptools.package-data]
-"modularml.datasets" = ["battery_pulse_pairs.npz", "BATTERY_DATA_NOTICE.txt"]
-
 [tool.setuptools_scm]
 version_scheme = "post-release"
 local_scheme = "no-local-version"
