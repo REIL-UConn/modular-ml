@@ -25,7 +25,7 @@ Find your next step
 .. grid:: 1 2 2 2
    :gutter: 3
 
-   .. grid-item-card:: Battery Modeling Tutorial
+   .. grid-item-card:: Battery Health Estimation Tutorial
       :link: tutorials/battery_modeling
       :link-type: doc
 

@@ -7,6 +7,9 @@ End-to-end workflows
 Start with measured battery voltage traces, or choose the companion tutorial
 to use TensorFlow, JAX, or scikit-learn.
 
+Download the :download:`Battery Health Estimation notebook <battery_modeling.ipynb>`
+to run the tutorial in your own project.
+
 Download :download:`battery_pulse_data.py <battery_pulse_data.py>` and save it
 next to your notebook or script. Install ModularML in that Python environment,
 then run the tutorial's data loading cell. It fetches the study file into
